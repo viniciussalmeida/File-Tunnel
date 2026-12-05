@@ -73,9 +73,13 @@ namespace ft_tests.Runner
             // Push the bundled Bionic OpenSSL (staged on the Mac by provisioning\mac\setup.sh) into /data/local/tmp/ssl,
             // which Run() puts on LD_LIBRARY_PATH so ft's crypto backends (S3 SigV4, HTTPS/Dropbox) use real OpenSSL
             // instead of Android's BoringSSL. Best-effort: if the libs are absent, only the crypto rows are affected.
+            // libssl.so is Termux's libssl.so.3 and needs libcrypto.so.3, which links to libcrypto.so: one libcrypto,
+            // whichever name is loaded first. Without the link, only libssl's RUNPATH, the Termux prefix, would have
+            // it, and only once an sshfs row had pushed its toolchain there.
             var osslMac = $"/Users/{username}/Library/Android/ft-openssl";
             sshClient.ExecuteBounded($"{adb} shell 'mkdir -p /data/local/tmp/ssl'");
             sshClient.ExecuteBounded($"{adb} push \"{osslMac}/libcrypto.so\" /data/local/tmp/ssl/libcrypto.so 2>/dev/null; {adb} push \"{osslMac}/libssl.so\" /data/local/tmp/ssl/libssl.so 2>/dev/null; true");
+            sshClient.ExecuteBounded($"{adb} shell 'ln -sf libcrypto.so /data/local/tmp/ssl/libcrypto.so.3'");
 
             Stop();
         }
