@@ -1,5 +1,5 @@
 ---
-# The servers ft is tested over. Every Linux test machine runs all of them, so any
+# The servers ft is tested over. Every Linux test machine runs all of them but S3, so any
 # of them could stand in for another; the tests use the ones on the `server` machine.
 
 - name: Server packages
@@ -207,17 +207,21 @@
     state: started
     enabled: true
 
-# ---- S3: SILO (the maintained fork of MinIO) on :9000, bucket fttest -----------------------------
+# ---- S3: SILO (the maintained fork of MinIO) on :9000, bucket fttest; the `server` machine only ---
 # A server that validates SigV4 exactly like AWS (it exercises ft's own signer) and, unlike
 # `rclone serve s3`, is strongly consistent with no directory cache: ft's single-slot
 # upload-download overwrites and deletes one object rapidly and relies on read-after-write.
 # MinIO's community downloads are gone (410), so this is its maintained fork, the same code: the
 # same SigV4 validation, the same MINIO_* settings. Pinned and checksum-verified.
 #
+# The servers above are Debian's; this is one outside project's build. So it runs only where the
+# tests use it, and its service (ft-s3.service.j2) keeps it away from everything else.
+#
 # A failed download must not stop the rest of the machine from being provisioned, so it only
 # warns; the summary says so, and `vagrant provision` retries it.
 
 - name: S3-compatible server
+  when: machine.role == 'server'
   block:
     - name: SILO download (checksum-verified)
       ansible.builtin.get_url:
@@ -233,12 +237,6 @@
         remote_src: true
         include: [silo]
       register: silo_binary
-
-    - name: S3 data directory
-      ansible.builtin.file:
-        path: /srv/minio
-        state: directory
-        mode: "0755"
 
     - name: S3 service
       ansible.builtin.template:

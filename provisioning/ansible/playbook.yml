@@ -5,7 +5,8 @@
 #
 # What a machine gets depends on its entry in settings.yml:
 #   every machine           base.yml          Debian up to date, the test account, the lab key
-#   the test machines       file_servers.yml  NFS, Samba, sshfs, 9P, FTP, HTTP proxy, WebDAV, S3
+#   the test machines       file_servers.yml  NFS, Samba, sshfs, 9P, FTP, HTTP proxy, WebDAV
+#                                             (role: server has S3 too)
 #                           mounts.yml        the lab's shares, mounted where the tests expect them
 #   rdp_client: true        rdp_client.yml    xfreerdp3 under Xvfb
 #   qemu_host: true         qemu_host.yml     the nested QEMU guest (virtio-fs, virtio-9p)

@@ -6,9 +6,26 @@ After=network.target
 [Service]
 Environment=MINIO_ROOT_USER={{ linux.s3.access_key }}
 Environment=MINIO_ROOT_PASSWORD={{ linux.s3.secret_key }}
-ExecStart=/usr/local/bin/silo server /srv/minio --address :{{ linux.s3.port }} --console-address :9001
+# No web console: nothing uses it.
+Environment=MINIO_BROWSER=off
+ExecStart=/usr/local/bin/silo server /var/lib/ft-s3/data --address :{{ linux.s3.port }}
 Restart=on-failure
 RestartSec=3
+
+# SILO is one outside project's build, so it gets what an S3 server needs and nothing more.
+# It runs as a user of its own, which can write to /var/lib/ft-s3 and nowhere else.
+DynamicUser=yes
+StateDirectory=ft-s3
+Environment=HOME=/var/lib/ft-s3
+# It can't see the PC's shared folders, the lab's other shares, anyone's home, or the devices
+# (VirtualBox's would be another way to the shared folders).
+InaccessiblePaths=/media /mnt /srv
+ProtectHome=yes
+PrivateDevices=yes
+# It answers the lab's network, can't reach the internet, and can't open a connection itself.
+IPAddressDeny=any
+IPAddressAllow=localhost {{ machine.ip }}/24
+SystemCallFilter=~connect:EPERM
 
 [Install]
 WantedBy=multi-user.target

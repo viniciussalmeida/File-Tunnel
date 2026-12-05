@@ -14,7 +14,7 @@ check "ICU (ft needs it to start)" bash -c 'ldconfig -p | grep -q libicuuc'
 check "the lab's address {{ machine.ip }} is up" bash -c 'ip -4 -o addr show | grep -q " {{ machine.ip }}/"'
 {% if machine.role != 'build' %}
 
-for unit in ssh nfs-server smbd diod vsftpd tinyproxy nginx ft-s3; do
+for unit in ssh nfs-server smbd diod vsftpd tinyproxy nginx; do
     check "service $unit" systemctl is-active --quiet "$unit"
 done
 check "NFS export /mnt/tmpfs" bash -c 'exportfs -s | grep -q "^/mnt/tmpfs"'
@@ -22,7 +22,16 @@ check "Samba share [data]" bash -c 'testparm -s 2>/dev/null | grep -q "^\[data\]
 check "9P (diod) on 564" bash -c 'ss -ltn | grep -q ":564 "'
 check "FTP lists anonymously" curl -sf --max-time 10 ftp://localhost/
 check "WebDAV takes a PUT" bash -c 'curl -sf --max-time 10 -T /etc/hostname http://localhost:{{ linux.webdav.port }}{{ linux.webdav.path }}.ft-smoke && curl -sf --max-time 10 -X DELETE http://localhost:{{ linux.webdav.port }}{{ linux.webdav.path }}.ft-smoke'
+{% if machine.role == 'server' %}
+check "service ft-s3" systemctl is-active --quiet ft-s3
 check "S3 bucket {{ linux.s3.bucket }}" curl -sf --max-time 10 -I --aws-sigv4 "aws:amz:us-east-1:s3" --user "{{ linux.s3.access_key }}:{{ linux.s3.secret_key }}" "http://localhost:{{ linux.s3.port }}/{{ linux.s3.bucket }}"
+s3_shut_in() {
+    local pid seen
+    pid=$(systemctl show --property MainPID --value ft-s3)
+    [ "$(ps -o uid= -p "$pid")" -ne 0 ] && seen=$(nsenter --target "$pid" --mount ls -A /media) && [ -z "$seen" ]
+}
+check "the S3 server isn't root, and can't see the PC's shared folders" s3_shut_in
+{% endif %}
 for folder in ft_share ft_logs; do
     check "the PC's folder $folder is mounted and writable" bash -c 'mountpoint -q "$1" && touch "$1/.ft-smoke.$$" && rm -f "$1/.ft-smoke.$$"' sh "/media/vboxsf/{{ dev_box.ip }}/$folder"
 done

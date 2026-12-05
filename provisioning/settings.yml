@@ -139,8 +139,11 @@ linux:
   kernel:
     version: newest
 
-  # The S3-compatible server on every Linux test VM: SILO, the maintained fork of
-  # MinIO (whose own downloads are gone), pinned and checksum-verified.
+  # The S3-compatible server on the Linux `server` VM: SILO, the maintained fork of
+  # MinIO (whose own downloads are gone). The checksum only says the file never changes.
+  # Before moving to another version, check that GitHub built it from SILO's public source:
+  #   gh release download <release> --repo pgsty/silo --pattern <tarball>
+  #   gh attestation verify <tarball> --repo pgsty/silo
   s3:
     port: 9000
     release: RELEASE.2026-09-16T00-00-00Z

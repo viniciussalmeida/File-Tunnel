@@ -110,7 +110,7 @@ PASS/WARN/FAIL lines; a FAIL stops Vagrant there.
   holds up a boot) and when the tests start. "Mounted" means "a write as root works" (ft runs as root):
   an idle SMB session or a restarted server can leave a mount that is listed yet dead, and a dead one is
   unmounted, however many times it's stacked, before mounting again.
-- **Every Linux test VM runs every server**: any could stand in for another. The tests use
+- **Every Linux test VM runs every server but S3**: any could stand in for another. The tests use
   `ft-debian-2`'s.
 - **This PC's shared folders**: `C:\Temp\ft-lab-share` is shared into every test VM as `ft_share`
   (`\\vboxsvr\ft_share`, `/media/vboxsf/<ip>/ft_share`): the VirtualBoxSharedFolder rows run ft over it.
@@ -139,8 +139,10 @@ PASS/WARN/FAIL lines; a FAIL stops Vagrant there.
 - **No Windows firewall**: the tests connect into ft's port forwards on whatever ports a test picks; a
   scoped rule proved unreliable here, and this is an isolated lab.
 - **The S3 server is SILO**, the maintained fork of MinIO (whose community downloads are gone), pinned
-  and checksum-verified. If its download fails, the rest of the VM is still provisioned, and the summary
-  says so.
+  and checksum-verified. It's one outside project's build, so only `ft-debian-2` runs it, as a user of
+  its own that can't see the shared folders, reach the internet or open a connection. `settings.yml` says
+  how to check a new version before moving to it. If its download fails, the rest of the VM is still
+  provisioned, and the summary says so.
 - **The Mac isn't a VM**, so there's no Vagrant there: `mac.ps1` copies `mac\` to it over SSH and runs
   it, so this folder stays the one place you edit. Its setup installs what Homebrew doesn't have yet.
 - **The emulators**: two real ones, both bridged onto the LAN (so either can be either end of a
