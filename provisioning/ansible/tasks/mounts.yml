@@ -41,10 +41,12 @@
       src: "{{ linux_server.ip }}:/mnt/tmpfs"
       fstype: nfs
       opts: noauto
+    # systemd knows that SMB and NFS need the network, but takes 9P for a local disk: without _netdev
+    # it unmounts this after the network has stopped, which hangs for minutes at every shutdown.
     - path: "/media/9p/{{ linux_server.ip }}/export"
       src: "{{ linux_server.ip }}"
       fstype: 9p
-      opts: trans=tcp,aname=/srv/9p,noauto
+      opts: trans=tcp,aname=/srv/9p,noauto,_netdev
     - path: "/media/smb/{{ windows_server.ip }}/shared"
       src: "//{{ windows_server.ip }}/Shared"
       fstype: cifs
