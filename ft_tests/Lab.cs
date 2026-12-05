@@ -38,6 +38,13 @@ namespace ft_tests
 
         /// <summary>This PC.</summary>
         public static string DevBoxIp => Settings.DevBox.Ip;
+        /// <summary>The folder on this PC that is shared into every test VM as a VirtualBox shared folder
+        /// (<see cref="WindowsFtShareDir"/> and <see cref="LinuxFtShareDir"/> in the VMs).</summary>
+        public static string FtShareFolder => Path.GetFullPath(Settings.DevBox.SharedFolders["ft_share"]);
+        /// <summary>The same folder, as the Windows VMs see it.</summary>
+        public static string WindowsFtShareDir => @"\\vboxsvr\ft_share";
+        /// <summary>The same folder, as the Linux VMs see it.</summary>
+        public static string LinuxFtShareDir => $"/media/vboxsf/{DevBoxIp}/ft_share";
         /// <summary>The folder on this PC where ft's output on the Linux VMs is written
         /// (<see cref="LinuxFtLogsDir"/> in the VMs).</summary>
         public static string FtLogsFolder => Settings.DevBox.SharedFolders["ft_logs"];

@@ -14,7 +14,7 @@ share a file server, so most of the lab comes in threes: client1, server, client
 | `ft-debian-build` | builds ft for Android; not in the tests | Debian 13 | 192.168.0.79 | VirtualBox, this PC (on demand) | `ansible/playbook.yml` |
 | `mac-mini-m4` | the Mac: a test machine, and the emulators' host | macOS 26 | 192.168.0.33 | itself | `mac/setup.sh` |
 | `emulator-5556`, `emulator-5558` | Android client1, client2 | Android 16, arm64 | the router's (bridged) | the Mac | `mac/emulators.sh` |
-| this PC | runs the tests; shares its `C:\` and ft's log folder with the VMs | Windows 11 | 192.168.0.31 | | |
+| this PC | runs the tests; shares a test folder and ft's log folder with the VMs | Windows 11 | 192.168.0.31 | | |
 
 **Vagrant** builds and runs the VMs. **Ansible** (Linux), a PowerShell script (Windows) and shell
 scripts (the Mac) configure what's inside them. You edit one file, `settings.yml`, and can rebuild any
@@ -47,7 +47,7 @@ them. The whole lab takes about 19 GB of memory, plus 6 GB while the build VM ru
 | `vagrant halt` and `.\mac.ps1 halt` | Stop the lab |
 | `vagrant reload <name>` | Restart a VM: clears a Windows VM that has tired over a long run |
 | `vagrant provision [name]` | Re-apply the configuration to a running VM. Safe to repeat |
-| `vagrant reload --provision [name]` | Restart with changed `memory_mb`/`cpus`/`ip`, then provision |
+| `vagrant reload --provision [name]` | Restart with changed `memory_mb`/`cpus`/`ip`/`shared_folders`, then provision |
 | `vagrant destroy -f <name>` then `vagrant up <name>` | Rebuild a VM from scratch |
 | `vagrant ssh <name>` | Shell into a VM |
 | `.\mac.ps1 up` | Start the emulators, or refresh them after the Mac or this PC restarted |
@@ -112,10 +112,14 @@ PASS/WARN/FAIL lines; a FAIL stops Vagrant there.
   unmounted, however many times it's stacked, before mounting again.
 - **Every Linux test VM runs every server**: any could stand in for another. The tests use
   `ft-debian-2`'s.
-- **This PC's shared folders**: `C:\` is shared into every VM as `c_drive` (`\\vboxsvr\c_drive`,
-  `/media/vboxsf/<ip>/c_drive`): the VirtualBoxSharedFolder rows run ft over it. ft's output on the
-  Linux VMs goes to `ft_logs`, this PC's `R:\Temp\ft release\linux-x64\output`, also a VirtualBox
-  shared folder, so the VMs need no login to this PC.
+- **This PC's shared folders**: `C:\Temp\ft-lab-share` is shared into every test VM as `ft_share`
+  (`\\vboxsvr\ft_share`, `/media/vboxsf/<ip>/ft_share`): the VirtualBoxSharedFolder rows run ft over it.
+  ft's output on the Linux VMs goes to `ft_logs`, this PC's `R:\Temp\ft release\linux-x64\output`, also
+  a VirtualBox shared folder, so the VMs need no login to this PC.
+- **A VM can't change this PC's own files**: the VMs run other people's software, so the folders they
+  can write to hold nothing else. What a VM only reads, the RunRemote build and the repo for the
+  Android build, VirtualBox itself shares read-only, which the VM can't undo. The playbook is copied in:
+  this folder isn't shared, because it holds scripts that run on this PC.
 - **One SSH key for the lab** (`ssh_key`, made on first use): every machine accepts it, and the tests
   log in to the Mac with it. It lives in `~/.ssh`, outside this folder, so it's never shared into a VM.
   The tests log in to the VMs with the lab's logins from `settings.yml` (SMB and RDP need passwords anyway).

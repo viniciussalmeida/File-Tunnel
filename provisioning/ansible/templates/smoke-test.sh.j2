@@ -23,8 +23,9 @@ check "9P (diod) on 564" bash -c 'ss -ltn | grep -q ":564 "'
 check "FTP lists anonymously" curl -sf --max-time 10 ftp://localhost/
 check "WebDAV takes a PUT" bash -c 'curl -sf --max-time 10 -T /etc/hostname http://localhost:{{ linux.webdav.port }}{{ linux.webdav.path }}.ft-smoke && curl -sf --max-time 10 -X DELETE http://localhost:{{ linux.webdav.port }}{{ linux.webdav.path }}.ft-smoke'
 check "S3 bucket {{ linux.s3.bucket }}" curl -sf --max-time 10 -I --aws-sigv4 "aws:amz:us-east-1:s3" --user "{{ linux.s3.access_key }}:{{ linux.s3.secret_key }}" "http://localhost:{{ linux.s3.port }}/{{ linux.s3.bucket }}"
-check "the PC's C:\\ at /media/vboxsf/{{ dev_box.ip }}/c_drive" test -d "/media/vboxsf/{{ dev_box.ip }}/c_drive/Windows"
-check "ft's log folder /media/vboxsf/{{ dev_box.ip }}/ft_logs is writable" bash -c 'p=/media/vboxsf/{{ dev_box.ip }}/ft_logs/.ft-smoke.$$ && touch "$p" && rm -f "$p"'
+for folder in ft_share ft_logs; do
+    check "the PC's folder $folder is mounted and writable" bash -c 'mountpoint -q "$1" && touch "$1/.ft-smoke.$$" && rm -f "$1/.ft-smoke.$$"' sh "/media/vboxsf/{{ dev_box.ip }}/$folder"
+done
 
 # The shares on the other machines: a WARN means that machine isn't up, or wasn't when this ran.
 # Just after a boot, ft-mounts.service may still be mounting them: let it finish first.

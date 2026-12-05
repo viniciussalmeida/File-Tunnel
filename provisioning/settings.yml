@@ -10,6 +10,7 @@
 #
 # After changing a value:
 #   memory_mb / cpus / ip    ->  vagrant reload --provision <name>
+#   shared_folders           ->  vagrant reload --provision <name>
 #   box / box_version        ->  vagrant destroy -f <name>; vagrant up <name>
 #   mac: / accounts.mac_smb  ->  .\mac.ps1 setup
 #   anything else            ->  vagrant provision <name>
@@ -27,17 +28,19 @@ network:
   # after a reinstall, `VBoxManage list bridgedifs` shows which one is Up.
   bridge_adapter: "Intel(R) I211 Gigabit Network Connection"
 
-# This PC. It runs the tests, and shares two of its folders with the VMs as
-# VirtualBox shared folders:
-#   c_drive  every VM, at \\vboxsvr\c_drive (Windows) and /media/vboxsf/<ip>/c_drive
-#            (Linux): the VirtualBoxSharedFolder rows run ft over it
-#   ft_logs  the Linux test VMs, at /media/vboxsf/<ip>/ft_logs: where ft's output on
-#            those VMs is written, so it can be read here
+# This PC. It runs the tests, and shares two folders with the test VMs as VirtualBox
+# shared folders (Vagrant makes them if they don't exist):
+#   ft_share  every test VM, at \\vboxsvr\ft_share (Windows) and /media/vboxsf/<ip>/ft_share
+#             (Linux): the VirtualBoxSharedFolder rows run ft over it
+#   ft_logs   the Linux test VMs, at /media/vboxsf/<ip>/ft_logs: where ft's output on
+#             those VMs is written, so it can be read here
+# Anything in a VM can change what's in them, so keep them to folders that hold nothing
+# else: the VMs run other people's software, and it mustn't reach this PC's own files.
 # It is also where the SOCKS rows' test servers run.
 dev_box:
   ip: 192.168.0.31
   shared_folders:
-    c_drive: "C:/"
+    ft_share: "C:/Temp/ft-lab-share"
     ft_logs: "R:/Temp/ft release/linux-x64/output"
 
 # The logins the tests use: throwaway values for this lab only.

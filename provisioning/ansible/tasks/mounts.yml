@@ -1,6 +1,6 @@
 ---
 # The lab's shares, mounted on every Linux test machine at /media/<type>/<server address>/<share>,
-# where the tests expect them. (The PC's two shared folders, c_drive and ft_logs, are VirtualBox
+# where the tests expect them. (The PC's two shared folders, ft_share and ft_logs, are VirtualBox
 # shared folders that Vagrant mounts itself.)
 #
 # They are in /etc/fstab as `noauto`: systemd doesn't mount them at boot, when their servers may

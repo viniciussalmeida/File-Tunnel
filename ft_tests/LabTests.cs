@@ -50,7 +50,17 @@ namespace ft_tests
             StringAssert.StartsWith(Lab.WebDavUrl, $"http://{Lab.LinuxServerIp}:");
             StringAssert.Contains(Lab.S3Args, $"--endpoint http://{Lab.LinuxServerIp}:");
             Assert.IsTrue(Lab.QemuGuestSshPort > 0);
-            Assert.IsFalse(string.IsNullOrWhiteSpace(Lab.FtLogsFolder));
+        }
+
+        /// <summary>Anything in a VM can change what's in these, so they mustn't hold this PC's own files.</summary>
+        [TestMethod]
+        public void TheVmsShareFoldersOfTheirOwn_NotADrive()
+        {
+            foreach (var folder in new[] { Lab.FtShareFolder, Lab.FtLogsFolder })
+            {
+                var path = Path.GetFullPath(folder);
+                Assert.AreNotEqual(Path.GetPathRoot(path), path, "the VMs could change everything on this drive");
+            }
         }
     }
 }

@@ -54,6 +54,17 @@ smoke_test = lambda do |machine, windows|
   raise LabSmokeTestFailed if status != 0
 end
 
+# Shares a folder of this PC with a VM, which can read it but can't change it. Vagrant's own
+# synced folders can always be changed: `mount_options: ["ro"]` is up to the VM, where root can
+# mount the folder again without it. So this tells VirtualBox. (Vagrant clears a VM's shared
+# folders each time it boots it, just before it runs this.)
+read_only_share = lambda do |node, share, path|
+  node.vm.provider "virtualbox" do |vb|
+    vb.customize ["sharedfolder", "add", :id, "--name", share, "--readonly",
+                  "--hostpath", Vagrant::Util::Platform.windows_path(File.expand_path(path, __dir__))]
+  end
+end
+
 Vagrant.configure("2") do |config|
   settings.fetch("machines").each do |m|
     name    = m.fetch("name")
@@ -88,6 +99,10 @@ Vagrant.configure("2") do |config|
         vb.customize ["modifyvm", :id, "--natdnshostresolver1", "on"]
       end
 
+      # Vagrant shares this folder with a VM by default, for the VM to change as it likes. It
+      # holds scripts that run on this PC (this file is one), so a VM gets copies instead.
+      node.vm.synced_folder ".", "/vagrant", disabled: true
+
       if windows
         # The box's first boot (it's sysprepped), then the rename and its reboot.
         node.vm.boot_timeout = 1200
@@ -95,15 +110,12 @@ Vagrant.configure("2") do |config|
         # `vagrant ssh <name> -c ...` hands its command to PowerShell, the VM's SSH shell.
         node.ssh.shell = "powershell"
 
-        node.vm.synced_folder ".", "/vagrant", disabled: true
-
-        # \\vboxsvr\c_drive is the PC's C:\ (the VirtualBoxSharedFolder rows), and
-        # \\vboxsvr\runremote the RunRemote build the provisioner installs. Vagrant
-        # also links each one at the path given here, which nothing uses.
-        node.vm.synced_folder folders.fetch("c_drive"), "C:/ft-lab/c_drive", id: "c_drive",
+        # \\vboxsvr\ft_share is the folder the VirtualBoxSharedFolder rows run ft over
+        # (Vagrant also links it at the path given here, which nothing uses), and
+        # \\vboxsvr\runremote the RunRemote build the provisioner installs.
+        node.vm.synced_folder folders.fetch("ft_share"), "C:/ft-lab/ft_share", id: "ft_share", create: true,
                               SharedFoldersEnableSymlinksCreate: false
-        node.vm.synced_folder settings.fetch("windows").fetch("runremote_dir"), "C:/ft-lab/runremote",
-                              id: "runremote", SharedFoldersEnableSymlinksCreate: false
+        read_only_share.call(node, "runremote", settings.fetch("windows").fetch("runremote_dir"))
 
         account = settings.fetch("accounts").fetch("windows")
         node.vm.provision "file", source: "windows/smoke-test.ps1", destination: "C:/ft-lab/smoke-test.ps1"
@@ -126,32 +138,32 @@ Vagrant.configure("2") do |config|
           end
         end
       else
-        # The project folder, so the guest can see ansible/ and settings.yml. The
-        # guests never need to create symlinks in a shared folder, so they can't.
-        node.vm.synced_folder ".", "/vagrant", SharedFoldersEnableSymlinksCreate: false
-
+        # The guests never need to create symlinks in a shared folder, so they can't.
         shared = "/media/vboxsf/#{dev_box.fetch("ip")}"
         if build
           # The repo as it is on this PC (built as-is, uncommitted changes included),
-          # and the folder the Android binary goes to.
+          # which the play mounts at /srv/ft-src, and the folder the Android binary goes to.
           b = settings.fetch("linux").fetch("build")
-          node.vm.synced_folder File.expand_path(b.fetch("source_dir"), __dir__), "/srv/ft-src",
-                                id: "ft_src", mount_options: ["ro"], SharedFoldersEnableSymlinksCreate: false
+          read_only_share.call(node, "ft_src", b.fetch("source_dir"))
           node.vm.synced_folder b.fetch("output_dir"), "/srv/ft-out", id: "ft_out", create: true,
                                 SharedFoldersEnableSymlinksCreate: false
         else
-          node.vm.synced_folder folders.fetch("c_drive"), "#{shared}/c_drive", id: "c_drive",
+          node.vm.synced_folder folders.fetch("ft_share"), "#{shared}/ft_share", id: "ft_share", create: true,
                                 SharedFoldersEnableSymlinksCreate: false
           node.vm.synced_folder folders.fetch("ft_logs"), "#{shared}/ft_logs", id: "ft_logs", create: true,
                                 SharedFoldersEnableSymlinksCreate: false
         end
 
         # ansible_local: Vagrant installs Ansible INSIDE the guest and runs the
-        # playbook there (Ansible can't be a control node on Windows). The machine's
-        # own entry from settings.yml is handed to the play as `machine`.
+        # playbook there (Ansible can't be a control node on Windows), from a copy:
+        # see /vagrant above. The machine's own entry from settings.yml is handed to
+        # the play as `machine`.
+        node.vm.provision "file", source: "ansible", destination: "/tmp/ft-lab/ansible"
+        node.vm.provision "file", source: "settings.yml", destination: "/tmp/ft-lab/settings.yml"
         node.vm.provision "ansible_local" do |ansible|
-          ansible.playbook   = "ansible/playbook.yml"
-          ansible.extra_vars = { machine: m, lab_pubkey: lab_pubkey }
+          ansible.provisioning_path = "/tmp/ft-lab"
+          ansible.playbook          = "ansible/playbook.yml"
+          ansible.extra_vars        = { machine: m, lab_pubkey: lab_pubkey }
         end
 
         # The play brings Debian up to date, the kernel included, and names the kernel

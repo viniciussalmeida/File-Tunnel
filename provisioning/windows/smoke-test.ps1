@@ -9,6 +9,7 @@ function Pass([string]$what) { Write-Output "PASS  $what" }
 function Warn([string]$what) { Write-Output "WARN  $what" }
 function Fail([string]$what) { Write-Output "FAIL  $what"; $script:failed = $true }
 function Check([string]$what, [scriptblock]$test) {
+    $ErrorActionPreference = 'Stop'    # an error in the test fails it
     $ok = $false
     try { $ok = [bool](& $test) } catch { }
     if ($ok) { Pass $what } else { Fail $what }
@@ -39,7 +40,10 @@ Check 'NFS client running (mount.exe), on reserved ports' {
     (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\ClientForNFS\CurrentVersion\Default').UseReservedPorts -eq 1
 }
 Check 'SMB share \\<this machine>\Shared' { Get-SmbShare -Name Shared -ErrorAction SilentlyContinue }
-Check "the PC's C:\ at \\vboxsvr\c_drive" { Test-Path '\\vboxsvr\c_drive\Windows' }
+Check "the PC's folder \\vboxsvr\ft_share writable" {
+    $probe = "\\vboxsvr\ft_share\.ft-smoke.$env:COMPUTERNAME"
+    Set-Content $probe 'x'; Remove-Item $probe; $true
+}
 Check 'C:\Temp\ft writable' {
     $probe = "C:\Temp\ft\.ft-smoke.$PID"
     Set-Content $probe 'x'; Remove-Item $probe; $true

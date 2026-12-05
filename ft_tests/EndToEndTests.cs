@@ -77,8 +77,8 @@ namespace ft_tests
         static ProcessRunner win10_x64_3;   // the Windows client2 VM
 
         // The dev box (.31) running ft LOCALLY. No longer a tunnel endpoint (that moved to the VMs); kept only
-        // so VirtualBoxSharedFolder can exercise the HOST->guest path (host reads local C:\Temp, which the VM
-        // guests see as \\vboxsvr\c_drive).
+        // so VirtualBoxSharedFolder can exercise the HOST->guest path (host reads its own folder, which the VM
+        // guests see as \\vboxsvr\ft_share).
         static ProcessRunner devBoxLocal;
 
 
@@ -143,7 +143,9 @@ namespace ft_tests
             // The Linux runners redirect each ft's output into the PC's ft_logs folder, which the Linux VMs
             // see as a VirtualBox shared folder (provisioning\settings.yml). It must exist or the redirect
             // fails and ft never launches, so ensure it up front (Vagrant creates it at `vagrant up` too).
+            // The same goes for the folder the VirtualBoxSharedFolder rows run ft over.
             Directory.CreateDirectory(Lab.FtLogsFolder);
+            Directory.CreateDirectory(Lab.FtShareFolder);
 
             // The dev box (.31) as a LOCAL ft host - only for VirtualBoxSharedFolder's host->guest rows.
             devBoxLocal = new LocalWindowsProcessRunner(WIN_X64_EXE, localWindowsOutputFilename);
@@ -952,9 +954,9 @@ namespace ft_tests
         [DataRow(OS.Linux, OS.Linux, Mode.IsolatedIo)]
         public void VirtualBoxSharedFolder(OS client1OS, OS client2OS, Mode mode)
         {
-            // The shared storage is the dev box's C:\ (the c_drive VBox shared folder). Both tunnel ends are
-            // now VBox GUESTS (client1 moved off the dev box onto a dedicated VM), so a Windows client reads
-            // it via \\vboxsvr\c_drive and a Linux client via /media/vboxsf - guest<->guest. The host<->guest
+            // The shared storage is a folder on the dev box (the ft_share VBox shared folder). Both tunnel ends
+            // are now VBox GUESTS (client1 moved off the dev box onto a dedicated VM), so a Windows client reads
+            // it via \\vboxsvr\ft_share and a Linux client via /media/vboxsf - guest<->guest. The host<->guest
             // path is covered separately by VirtualBoxSharedFolderHostToGuest.
             var client1Runner = client1OS == OS.Windows ? win10_x64_1 : linux_x64_1;
             var client2Runner = client2OS == OS.Windows ? win10_x64_3 : linux_x64_3;
@@ -975,16 +977,16 @@ namespace ft_tests
             ConductTunnelTests(mode, side1, new Server(OS.Windows, FileShareType.VirtualBoxSharedFolder), side2, readPath1, writePath1, readPath2, writePath2);
         }
 
-        /// <summary>The path a VBox GUEST reaches the dev box's shared C:\Temp by.</summary>
+        /// <summary>The path a VBox GUEST reaches a file in the dev box's shared folder by.</summary>
         private static string VboxGuestPath(OS os, string filename) => os switch
         {
-            OS.Windows => $@"\\vboxsvr\c_drive\Temp\{filename}",
-            _ => $@"/media/vboxsf/{DEV_BOX_IP}/c_drive/Temp/{filename}"
+            OS.Windows => $@"{Lab.WindowsFtShareDir}\{filename}",
+            _ => $"{Lab.LinuxFtShareDir}/{filename}"
         };
 
-        // Host->guest: side1 is the dev box running ft LOCALLY (its own C:\Temp IS the c_drive share), side2 is
-        // a VBox guest reading the same bytes via \\vboxsvr / /media/vboxsf. Confirms the host-side path still
-        // works now that the general Windows client1 is a guest VM (per the user's "dev box to VM" request).
+        // Host->guest: side1 is the dev box running ft LOCALLY (on the shared folder itself), side2 is a VBox
+        // guest reading the same bytes via \\vboxsvr / /media/vboxsf. Confirms the host-side path still works
+        // now that the general Windows client1 is a guest VM (per the user's "dev box to VM" request).
         [DataTestMethod]
         [DataRow(OS.Windows, Mode.Normal)]
         [DataRow(OS.Linux, Mode.Normal)]
@@ -997,8 +999,8 @@ namespace ft_tests
             var filename1 = $"{Random.Shared.Next(int.MaxValue)}.dat";
             var filename2 = $"{Random.Shared.Next(int.MaxValue)}.dat";
 
-            var writePath1 = $@"C:\Temp\{filename1}";   // the dev box's own C:\Temp
-            var readPath1 = $@"C:\Temp\{filename2}";
+            var writePath1 = Path.Combine(Lab.FtShareFolder, filename1);   // the shared folder itself
+            var readPath1 = Path.Combine(Lab.FtShareFolder, filename2);
             var side1 = new Client(OS.Windows, devBoxLocal, $"-w {writePath1} -r {readPath1} --verbose");
 
             var readPath2 = VboxGuestPath(client2OS, filename1);

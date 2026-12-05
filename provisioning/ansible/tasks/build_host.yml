@@ -22,6 +22,16 @@
       - file
     state: present
 
+# VirtualBox shares the repo with this machine read-only (see the Vagrantfile), and Vagrant only
+# mounts the folders it shares itself.
+- name: The PC's working tree is mounted at /srv/ft-src
+  ansible.posix.mount:
+    path: /srv/ft-src
+    src: ft_src
+    fstype: vboxsf
+    opts: ro,_netdev
+    state: mounted
+
 - name: Build directories
   ansible.builtin.file:
     path: "{{ item.path }}"
